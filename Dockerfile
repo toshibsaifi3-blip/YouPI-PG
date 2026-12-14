@@ -77,7 +77,7 @@ COPY --from=builder --chown=youpi:youpi /app ./
 
 # Railway mounts volumes as root. Fix ownership at startup, then drop privileges.
 RUN apk add --no-cache su-exec \
- && printf '%s\\n' '#!/bin/sh' 'set -eu' 'mkdir -p /app/data' 'chown -R youpi:youpi /app/data' 'exec su-exec youpi node scripts/start.js' > /usr/local/bin/youpi-entrypoint \
+ && printf '%s\n' '#!/bin/sh' 'set -eu' 'mkdir -p /app/data' 'chown -R youpi:youpi /app/data' 'exec su-exec youpi node scripts/start.js' > /usr/local/bin/youpi-entrypoint \
  && chmod 0755 /usr/local/bin/youpi-entrypoint
 
 # Setup data persistence directory for native SQLite
