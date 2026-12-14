@@ -282,6 +282,30 @@ export class HttpServer {
         }
       }
 
+      // Serve checkout pages and their static assets from the same public origin as the API.
+      // Railway exposes one service port per domain, while this container runs the
+      // checkout portal separately on its internal port.
+      if (!pathname.startsWith('/api/') && pathname !== '/health') {
+        const portalPort = Number(process.env.CHECKOUT_PORTAL_PORT || 7000);
+        const upstream = http.request({
+          hostname: '127.0.0.1',
+          port: portalPort,
+          method: req.method,
+          path: req.url,
+          headers: { ...req.headers, host: `127.0.0.1:${portalPort}` }
+        }, portalRes => {
+          res.writeHead(portalRes.statusCode || 502, portalRes.headers);
+          portalRes.pipe(res);
+        });
+        upstream.on('error', err => {
+          console.error('Checkout portal proxy error:', err?.code || 'unclassified');
+          if (!res.headersSent) HttpServer.json(res, 502, { error: 'Checkout portal unavailable.' });
+          else res.destroy(err);
+        });
+        req.pipe(upstream);
+        return;
+      }
+
       // Not found
       HttpServer.json(res, 404, { error: `Route not found: ${method} ${pathname}` });
     });
