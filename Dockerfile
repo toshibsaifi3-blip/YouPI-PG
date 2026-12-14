@@ -75,6 +75,11 @@ RUN addgroup -S -g 1001 youpi && \
 # Copy built application and workspace modules
 COPY --from=builder --chown=youpi:youpi /app ./
 
+# Railway mounts volumes as root. Fix ownership at startup, then drop privileges.
+RUN apk add --no-cache su-exec \
+ && printf '%s\\n' '#!/bin/sh' 'set -eu' 'mkdir -p /app/data' 'chown -R youpi:youpi /app/data' 'exec su-exec youpi node scripts/start.js' > /usr/local/bin/youpi-entrypoint \
+ && chmod 0755 /usr/local/bin/youpi-entrypoint
+
 # Setup data persistence directory for native SQLite
 RUN mkdir -p /app/data && chown -R youpi:youpi /app/data
 
@@ -82,10 +87,10 @@ RUN mkdir -p /app/data && chown -R youpi:youpi /app/data
 # Expose all 7 services
 EXPOSE 5000 6001 6002 6003 6100 7000 8090
 
-USER youpi
+USER root
 
 # Native healthcheck pinging core payment api
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
   CMD wget -qO- http://127.0.0.1:6100/health || exit 1
 
-CMD ["node", "scripts/start.js"]
+CMD ["/usr/local/bin/youpi-entrypoint"]
